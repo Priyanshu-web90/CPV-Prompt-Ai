@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPV Prompt AI</title>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <style>
+        /* --- Refined Color Palette & UI Variables --- */
+        :root {
+            /* Background Gradient: Soft, light, and airy */
+            --bg-color-start: #f0f4f8; /* Very light blue-gray */
+            --bg-color-end: #e6e9f0;   /* Slightly darker light gray */
+            
+            /* Text Colors */
+            --main-text-color: #333;
+            --subtle-text-color: #6a6a6a;
+            --highlight-color: #5d5dff; /* Blue/Purple for main title */
+
+            /* Glass/Card Base */
+            --card-bg: rgba(255, 255, 255, 0.7);
+            --card-border: 1px solid rgba(255, 255, 255, 0.9);
+            --card-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+            
+            /* Category Card Gradients (Mimicking the screenshot) */
+            --man-card-gradient: linear-gradient(135deg, #f0f8ff, #e6e6fa); /* Soft White/Lavender */
+            --woman-card-gradient: linear-gradient(135deg, #fff0f5, #f0f8ff); /* Soft Pink/White */
+        }
+
+        /* --- Base Styles --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: var(--main-text-color);
+            background: linear-gradient(135deg, var(--bg-color-start) 0%, var(--bg-color-end) 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* --- Header/Nav (Minimal & Clean) --- */
+        .glass-header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: none; /* Let the body gradient show through */
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .app-title {
+            font-size: 1.8em;
+            font-weight: 700;
+            color: var(--highlight-color);
+            letter-spacing: 0.5px;
+        }
+        
+        /* Admin Gear Icon - Top Right */
+        .admin-icon {
+            font-size: 1.5em;
+            cursor: pointer;
+            color: var(--subtle-text-color);
+            padding: 8px;
+            background: var(--card-bg);
+            border-radius: 50%;
+            box-shadow: var(--card-shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .admin-icon:hover {
+            transform: rotate(45deg);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        /* --- Main Content Area (Central Card) --- */
+        main {
+            flex-grow: 1;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .central-card {
+            width: 100%;
+            max-width: 800px;
+            margin: 20px 0;
+            padding: 30px;
+            border-radius: 25px;
+            background: var(--card-bg);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: var(--card-border);
+            box-shadow: var(--card-shadow);
+        }
+
+        .central-card h2 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .central-card p {
+            color: var(--subtle-text-color);
+            margin-bottom: 30px;
+        }
+
+
+        /* --- Category Cards (Mimicking the unique gradient cards) --- */
+        .grid-card-container {
+            display: grid;
+            gap: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        }
+
+        .category-card {
+            min-height: 150px;
+            border-radius: 20px;
+            padding: 25px;
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .category-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+        
+        .category-card[data-category="man"] {
+            background: var(--man-card-gradient);
+            border: 1px solid rgba(130, 150, 255, 0.4);
+        }
+
+        .category-card[data-category="woman"] {
+            background: var(--woman-card-gradient);
+            border: 1px solid rgba(255, 192, 203, 0.4);
+        }
+        /* Style for other categories (Couple, Kids) */
+        .category-card:not([data-category="man"]):not([data-category="woman"]) {
+            background: linear-gradient(135deg, #f8f8ff, #f5fffa);
+            border: 1px solid rgba(200, 200, 200, 0.4);
+        }
+
+
+        .card-header {
+            font-size: 0.8em;
+            color: var(--subtle-text-color);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .card-title {
+            font-size: 1.8em;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .card-description {
+            font-size: 0.9em;
+            color: var(--subtle-text-color);
+            margin-top: 10px;
+        }
+
+        /* --- Gallery Screen --- */
+        #GalleryScreen h2 {
+            margin-top: 0;
+            color: var(--highlight-color);
+        }
+
+        .image-card {
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+        
+        .image-card:hover {
+            transform: scale(1.02);
+        }
+
+        .image-card img {
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            object-fit: cover;
+        }
+
+        .prompt-overlay {
+            /* Keep it minimal */
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--main-text-color);
+            font-size: 0.75em;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            white-space: normal;
+        }
+
+        /* --- Image Detail Modal --- */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-content {
+            max-width: 90%;
+            max-height: 90%;
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+        }
+
+        .prompt-box {
+            background-color: rgba(255, 255, 255, 0.5);
+            padding: 15px;
+            border-radius: 15px;
+            word-wrap: break-word;
+            font-size: 0.9em;
+            color: var(--main-text-color);
+        }
+
+        /* --- Buttons (Clean, Soft Shadow) --- */
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background-color: var(--highlight-color);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(93, 93, 255, 0.4);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+            box-shadow: 0 6px 20px rgba(93, 93, 255, 0.6);
+        }
+
+        .btn-secondary {
+            background-color: #f0f0f0;
+            color: var(--main-text-color);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: space-around;
+        }
+
+        /* --- Utility --- */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <script>
+        // NOTE: REPLACE WITH YOUR ACTUAL FIREBASE CONFIG
+      const firebaseConfig = {
+  apiKey: "AIzaSyDxamOMtKcY7auydoWm_DkrUGPtpc6NgpE",
+  authDomain: "cpv-prompt-ai.firebaseapp.com",
+  databaseURL: "https://cpv-prompt-ai-default-rtdb.firebaseio.com",
+  projectId: "cpv-prompt-ai",
+  storageBucket: "cpv-prompt-ai.firebasestorage.app",
+  messagingSenderId: "843051217316",
+  appId: "1:843051217316:web:99d4678a692d68b6b41131"
+};
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+    </script>
+
+    <header class="glass-header">
+        <span class="app-title" style="visibility: hidden;">Placeholder</span> <span class="admin-icon" onclick="window.location.href='admin.html';" title="Admin Panel">⚙️</span>
+    </header>
+
+    <main>
+        <div class="central-card">
+            <section id="CategorySelectionScreen">
+                <h2>CPV Prompt AI</h2>
+                <p>Select a category to explore curated AI prompts paired with stylish visuals.</p>
+                <div id="categoryGrid" class="grid-card-container">
+                    <div class="category-card" data-category="man" onclick="fetchPrompts('man', 'Man')">
+                        <p class="card-header">MAN</p>
+                        <h3 class="card-title">Man</h3>
+                        <p class="card-description">Sharp silhouettes and modern tailoring</p>
+                    </div>
+                    <div class="category-card" data-category="woman" onclick="fetchPrompts('woman', 'Woman')">
+                        <p class="card-header">WOMAN</p>
+                        <h3 class="card-title">Woman</h3>
+                        <p class="card-description">Ethereal moods and pastel layering</p>
+                    </div>
+                    <div class="category-card" data-category="couple" onclick="fetchPrompts('couple', 'Couple')">
+                        <p class="card-header">COUPLE</p>
+                        <h3 class="card-title">Couple</h3>
+                        <p class="card-description">Dynamic duos and romantic concepts</p>
+                    </div>
+                    <div class="category-card" data-category="kids" onclick="fetchPrompts('kids', 'Kids')">
+                        <p class="card-header">KIDS</p>
+                        <h3 class="card-title">Kids</h3>
+                        <p class="card-description">Playful scenarios and vibrant youth</p>
+                    </div>
+                    
+                </div>
+            </section>
+
+            <section id="GalleryScreen" class="hidden">
+                <h2 id="galleryTitle" onclick="showScreen('CategorySelectionScreen')" style="cursor: pointer;"></h2>
+                <div id="promptGallery" class="grid-card-container">
+                    </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="ImageDetailScreen" class="modal" onclick="if(event.target.id === 'ImageDetailScreen') closeModal()">
+        <div class="modal-content">
+            <div class="full-image-container">
+                <img id="modalImage" src="" alt="Full Prompt Image" style="width: 100%; height: auto; border-radius: 15px;">
+            </div>
+            <div class="prompt-box">
+                <p id="modalPromptText"></p>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-primary" onclick="copyPrompt()">Copy Prompt</button>
+                <a id="saveImageLink" class="btn btn-secondary" href="" download="CPV_Prompt.jpg" target="_blank">Save Image</a>
+                <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPrompts = [];
+
+        // --- SCREEN MANAGEMENT ---
+        function showScreen(screenId) {
+            document.querySelectorAll('#CategorySelectionScreen, #GalleryScreen').forEach(section => {
+                section.classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('ImageDetailScreen').style.display = 'none';
+        }
+
+        // --- FIREBASE DATA FETCH ---
+        function fetchCategories() {
+            // Note: In this refined version, the static HTML provides the initial look.
+            // The JS logic needs to overwrite/check this based on real DB data.
+            const categoriesRef = db.ref('categories');
+            categoriesRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                renderCategories(data);
+            });
+        }
+
+        function renderCategories(categoriesData) {
+            const grid = document.getElementById('categoryGrid');
+            grid.innerHTML = '';
+            if (!categoriesData) return;
+
+            const categories = Object.keys(categoriesData).map(key => ({ id: key, title: categoriesData[key].title }));
+
+            categories.forEach(cat => {
+                const card = document.createElement('div');
+                card.className = 'category-card';
+                card.setAttribute('data-category', cat.id);
+                // Use a generic description if not stored in DB
+                const description = {
+                    'man': 'Sharp silhouettes and modern tailoring',
+                    'woman': 'Ethereal moods and pastel layering',
+                    'couple': 'Dynamic duos and romantic concepts',
+                    'kids': 'Playful scenarios and vibrant youth'
+                }[cat.id] || 'Curated AI generated visuals.';
+
+                card.innerHTML = `
+                    <p class="card-header">${cat.title.toUpperCase()}</p>
+                    <h3 class="card-title">${cat.title}</h3>
+                    <p class="card-description">${description}</p>
+                `;
+                card.onclick = () => fetchPrompts(cat.id, cat.title);
+                grid.appendChild(card);
+            });
+            showScreen('CategorySelectionScreen');
+        }
+
+        function fetchPrompts(categoryId, categoryTitle) {
+            document.getElementById('galleryTitle').innerHTML = `&larr; ${categoryTitle} Gallery`;
+            const promptsRef = db.ref('prompts').orderByChild('category').equalTo(categoryId);
+            promptsRef.once('value', (snapshot) => {
+                const data = snapshot.val();
+                currentPrompts = data ? Object.values(data) : [];
+                renderGallery(currentPrompts);
+                showScreen('GalleryScreen');
+            });
+        }
+
+        function renderGallery(prompts) {
+            const gallery = document.getElementById('promptGallery');
+            gallery.innerHTML = '';
+            if (prompts.length === 0) {
+                gallery.innerHTML = '<p style="grid-column: 1 / -1; color: var(--subtle-text-color);">No images yet for this category. Check back soon!</p>';
+                return;
+            }
+
+            prompts.sort((a, b) => b.createdAt - a.createdAt); 
+
+            prompts.forEach(prompt => {
+                const card = document.createElement('div');
+                card.className = 'image-card';
+                card.onclick = () => openModal(prompt);
+                card.innerHTML = `
+                    <img src="${prompt.imageUrl}" alt="AI Generated Image">
+                    <div class="prompt-overlay">${prompt.promptText}</div>
+                `;
+                gallery.appendChild(card);
+            });
+        }
+
+        // --- MODAL & ACTIONS ---
+        function openModal(prompt) {
+            document.getElementById('modalImage').src = prompt.imageUrl;
+            document.getElementById('modalPromptText').textContent = prompt.promptText;
+            document.getElementById('saveImageLink').href = prompt.imageUrl; 
+            document.getElementById('ImageDetailScreen').style.display = 'flex';
+        }
+
+        function copyPrompt() {
+            const promptText = document.getElementById('modalPromptText').textContent;
+            navigator.clipboard.writeText(promptText).then(() => {
+                alert('Prompt copied to clipboard!');
+            }).catch(err => {
+                console.error('Could not copy text: ', err);
+                alert('Failed to copy prompt.');
+            });
+        }
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', fetchCategories);
+    </script>
+
+</body>
+</html>
